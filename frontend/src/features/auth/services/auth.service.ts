@@ -24,7 +24,11 @@ export async function logoutRequest(): Promise<void> {
   await apiClient.post<ApiResponse<null>>("/auth/logout");
 }
 
-export async function fetchCurrentUserRequest(): Promise<User> {
-  const response = await apiClient.get<ApiResponse<User>>("/users/me");
+export async function fetchCurrentUserRequest(options?: {
+  skipUnauthorizedHandler?: boolean;
+}): Promise<User> {
+  const response = await apiClient.get<ApiResponse<User>>("/users/me", {
+    skipUnauthorizedHandler: options?.skipUnauthorizedHandler,
+  });
   return response.data.data;
 }

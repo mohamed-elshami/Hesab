@@ -1,14 +1,21 @@
 import axios, { AxiosError } from "axios";
 import i18n from "@/i18n";
 import type { ApiResponse, ApiValidationError, User } from "@/types/api";
-import { getCookie, removeCookie, setCookie } from "./cookies";
 import {
   getStorageItem,
   removeStorageItem,
   setStorageItem,
 } from "./localStorage";
 
-const TOKEN_KEY = "hesab_token";
+declare module "axios" {
+  export interface AxiosRequestConfig {
+    /** When true, a 401 does not trigger logout redirect / session-expired toast. */
+    skipUnauthorizedHandler?: boolean;
+  }
+}
+
+/** Legacy client-side token key — cleared on logout/hydrate; never written again. */
+const LEGACY_TOKEN_KEY = "hesab_token";
 const USER_KEY = "hesab_user";
 
 function resolveApiBaseUrl(): string {
@@ -30,34 +37,6 @@ function resolveApiBaseUrl(): string {
 
 export const API_BASE_URL = resolveApiBaseUrl();
 
-/** Client mirror cookie (not httpOnly). Backend sets the real session cookie cross-origin. */
-function getClientAuthCookieOptions(): {
-  expires: number;
-  path: string;
-  sameSite: "lax";
-  secure: boolean;
-} {
-  const secure =
-    import.meta.env.PROD ||
-    (typeof window !== "undefined" && window.location.protocol === "https:");
-
-  return {
-    expires: 14,
-    path: "/",
-    sameSite: "lax",
-    secure,
-  };
-}
-
-export function getAuthToken(): string | null {
-  return getStorageItem<string>(TOKEN_KEY) ?? getCookie<string>(TOKEN_KEY);
-}
-
-export function setAuthToken(token: string): void {
-  setStorageItem(TOKEN_KEY, token);
-  setCookie(TOKEN_KEY, token, getClientAuthCookieOptions());
-}
-
 export function getStoredUser(): User | null {
   return getStorageItem<User>(USER_KEY);
 }
@@ -66,15 +45,15 @@ export function setStoredUser(user: User): void {
   setStorageItem(USER_KEY, user);
 }
 
+/** Removes any pre-HttpOnly JS copies of the JWT (localStorage). */
+export function purgeLegacyClientToken(): void {
+  removeStorageItem(LEGACY_TOKEN_KEY);
+}
+
+/** Clears cached user profile and any legacy JS-readable token copies. */
 export function clearAuthStorage(): void {
-  removeStorageItem(TOKEN_KEY);
+  purgeLegacyClientToken();
   removeStorageItem(USER_KEY);
-  const cookieOptions = getClientAuthCookieOptions();
-  removeCookie(TOKEN_KEY, {
-    path: cookieOptions.path,
-    // Match Secure when clearing so HTTPS clients actually drop the cookie.
-    ...(cookieOptions.secure ? { secure: true } : {}),
-  });
 }
 
 let unauthorizedHandler: (() => void) | null = null;
@@ -96,14 +75,6 @@ export const apiClient = axios.create({
   },
 });
 
-apiClient.interceptors.request.use((config) => {
-  const token = getAuthToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiResponse<unknown>>) => {
@@ -112,16 +83,21 @@ apiClient.interceptors.response.use(
     const isAuthEndpoint =
       requestUrl.includes("/auth/login") ||
       requestUrl.includes("/auth/register");
+    const skipUnauthorizedHandler = Boolean(
+      error.config?.skipUnauthorizedHandler,
+    );
 
     if (status === 401 && !isAuthEndpoint) {
       clearAuthStorage();
-      if (unauthorizedHandler) {
-        unauthorizedHandler();
-      } else if (
-        typeof window !== "undefined" &&
-        window.location.pathname !== "/login"
-      ) {
-        window.location.assign("/login");
+      if (!skipUnauthorizedHandler) {
+        if (unauthorizedHandler) {
+          unauthorizedHandler();
+        } else if (
+          typeof window !== "undefined" &&
+          window.location.pathname !== "/login"
+        ) {
+          window.location.assign("/login");
+        }
       }
     }
 
@@ -166,9 +142,9 @@ const API_FIELD_MESSAGE_I18N_KEYS: Record<string, string> = {
 
 function translateKnownMessage(message: string | undefined): string | null {
   if (!message) return null;
-  const key = API_MESSAGE_I18N_KEYS[message] ?? API_FIELD_MESSAGE_I18N_KEYS[message];
+  const key =
+    API_MESSAGE_I18N_KEYS[message] ?? API_FIELD_MESSAGE_I18N_KEYS[message];
   if (!key) return null;
-  // Keys are curated string literals mapped above; cast keeps i18next unions happy.
   return i18n.t(key as "errors.generic");
 }
 

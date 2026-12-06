@@ -39,12 +39,14 @@ const envSchema = z
      */
     CORS_ORIGIN: z.string().default('http://localhost:5173'),
     /**
-     * Override Secure cookie flag. Defaults to true in production (needed for SameSite=None
-     * cross-origin Vercel frontend ↔ API).
+     * Override Secure cookie flag.
+     * Default: `NODE_ENV === 'production'` (HTTPS + SameSite=None cross-origin).
+     * Local HTTP must stay false so the browser accepts the cookie.
      */
     COOKIE_SECURE: booleanFromEnv,
     /**
-     * Override SameSite. Defaults to `none` in production (cross-site) and `lax` otherwise.
+     * Override SameSite.
+     * Default: `none` in production (cross-origin HTTPS), `lax` on localhost.
      */
     COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).optional(),
   })

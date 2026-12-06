@@ -13,10 +13,9 @@ import type { User } from "@/types/api";
 import i18n from "@/i18n";
 import {
   clearAuthStorage,
-  getAuthToken,
   getStoredUser,
+  purgeLegacyClientToken,
   registerUnauthorizedHandler,
-  setAuthToken,
   setStoredUser,
 } from "@/utils/apiClient";
 import {
@@ -28,7 +27,8 @@ export interface AuthContextValue {
   user: User | null;
   isAuthenticated: boolean;
   isHydrating: boolean;
-  setSession: (user: User, token: string) => void;
+  /** Establishes client auth state after login/register (HttpOnly cookie is set by the API). */
+  setSession: (user: User) => void;
   updateUser: (user: User) => void;
   logout: () => Promise<void>;
 }
@@ -57,23 +57,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let isMounted = true;
 
     async function hydrateSession() {
-      const token = getAuthToken();
-      if (!token) {
-        clearAuthStorage();
-        if (isMounted) {
-          setUser(null);
-          setIsHydrating(false);
-        }
-        return;
-      }
+      // Never keep a JS-readable JWT around from older builds.
+      purgeLegacyClientToken();
 
+      // Prefer cached profile for a fast paint; session validity comes from the HttpOnly cookie.
       const cachedUser = getStoredUser();
       if (cachedUser && isMounted) {
         setUser(cachedUser);
       }
 
       try {
-        const freshUser = await fetchCurrentUserRequest();
+        // Cookie-only auth — do not toast/redirect on anonymous 401 during bootstrap.
+        const freshUser = await fetchCurrentUserRequest({
+          skipUnauthorizedHandler: true,
+        });
         if (isMounted) {
           setUser(freshUser);
           setStoredUser(freshUser);
@@ -97,8 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const setSession = useCallback((nextUser: User, token: string) => {
-    setAuthToken(token);
+  const setSession = useCallback((nextUser: User) => {
     setStoredUser(nextUser);
     setUser(nextUser);
     setIsHydrating(false);

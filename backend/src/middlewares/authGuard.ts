@@ -13,17 +13,23 @@ export interface AuthTokenPayload {
   sid: string;
 }
 
+/**
+ * Auth session cookie — always HttpOnly.
+ * Production (HTTPS cross-origin): Secure + SameSite=None
+ * Local HTTP: Secure=false + SameSite=Lax
+ * Optional COOKIE_SECURE / COOKIE_SAMESITE env overrides still apply via `env`.
+ */
 export function getAuthCookieOptions() {
   return {
-    httpOnly: true,
+    httpOnly: true as const,
     secure: env.COOKIE_SECURE,
     sameSite: env.COOKIE_SAMESITE,
     maxAge: SESSION_TTL_MS,
-    path: '/',
+    path: '/' as const,
   };
 }
 
-/** clearCookie must repeat Secure/SameSite/Path or browsers keep the auth cookie. */
+/** clearCookie must repeat httpOnly/Secure/SameSite/Path or browsers keep the cookie. */
 export function clearAuthCookie(res: Response): void {
   const options = getAuthCookieOptions();
   res.clearCookie(env.COOKIE_NAME, {
@@ -34,16 +40,20 @@ export function clearAuthCookie(res: Response): void {
   });
 }
 
+/**
+ * Prefer HttpOnly cookie; Bearer header remains optional for non-browser clients.
+ * Missing Authorization must not break cookie-based browser sessions.
+ */
 function extractToken(req: Request): string | null {
+  const cookieToken = req.cookies?.[env.COOKIE_NAME];
+  if (typeof cookieToken === 'string' && cookieToken.trim().length > 0) {
+    return cookieToken.trim();
+  }
+
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
     if (token) return token;
-  }
-
-  const cookieToken = req.cookies?.[env.COOKIE_NAME];
-  if (typeof cookieToken === 'string' && cookieToken.trim().length > 0) {
-    return cookieToken.trim();
   }
 
   return null;

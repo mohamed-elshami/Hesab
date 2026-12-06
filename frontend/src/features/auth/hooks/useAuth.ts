@@ -22,8 +22,9 @@ export function useLoginMutation() {
 
   return useMutation({
     mutationFn: (payload: LoginPayload) => loginRequest(payload),
-    onSuccess: ({ user, token }) => {
-      setSession(user, token);
+    onSuccess: ({ user }) => {
+      // HttpOnly `hesab_token` is set by the API Set-Cookie; client never stores the JWT.
+      setSession(user);
       toast.success(t("auth.loginSuccess"));
       navigate("/dashboard", { replace: true });
     },
@@ -37,8 +38,8 @@ export function useRegisterMutation() {
 
   return useMutation({
     mutationFn: (payload: RegisterPayload) => registerRequest(payload),
-    onSuccess: ({ user, token }) => {
-      setSession(user, token);
+    onSuccess: ({ user }) => {
+      setSession(user);
       toast.success(t("auth.registerSuccess"));
       navigate("/dashboard", { replace: true });
     },
