@@ -1,0 +1,51 @@
+meta {
+  name: Logout
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/auth/logout
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setEnvVar("token", "");
+    bru.setEnvVar("userId", "");
+  }
+}
+
+docs {
+  # Logout
+
+  Immediately deletes the current `Session` row from PostgreSQL and clears the HttpOnly `hesab_token` cookie. Reusing the revoked Bearer token or cookie returns `401 Unauthorized`.
+
+  - **Method & Path:** `POST /api/auth/logout`
+  - **Auth Requirement:** Required (`Authorization: Bearer {{token}}` or `hesab_token` cookie)
+  - **Path/Query Params:** None
+  - **Request Body:** None
+
+  ## Expected Responses
+  ### `200 OK`
+  ```json
+  {
+    "success": true,
+    "data": null,
+    "message": "Logged out successfully",
+    "errors": []
+  }
+  ```
+
+  ### `401 Unauthorized`
+  - Missing, invalid, expired, or already logged-out token/session.
+
+  ## Business Rules
+  - Session invalidation is immediate server-side (not just client cookie removal).
+  - Post-response script clears `{{token}}` and `{{userId}}` in `Local`.
+}

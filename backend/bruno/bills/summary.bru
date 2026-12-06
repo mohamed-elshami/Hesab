@@ -1,0 +1,72 @@
+meta {
+  name: Monthly Summary
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/bills/summary
+  body: none
+  auth: bearer
+}
+
+params:query {
+  month: 12
+  year: 2026
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  # Monthly Dashboard Summary & Alerts
+
+  Computes total, paid, and remaining amounts for the requested `month` and `year`, compares total commitments against the user's optional `monthlyBudget`, and surfaces `OVERDUE` and `DUE_SOON` alerts.
+
+  - **Method & Path:** `GET /api/bills/summary`
+  - **Auth Requirement:** Required (`Authorization: Bearer {{token}}` or `hesab_token` cookie)
+  - **Request Body:** None
+
+  ## Query Parameters (Optional)
+  | Param | Type | Rules |
+  | :--- | :--- | :--- |
+  | `month` | `integer` | `1`–`12` (defaults to current UTC month) |
+  | `year` | `integer` | `1970`–`2100` (defaults to current UTC year) |
+
+  ## Expected Responses
+  ### `200 OK`
+  ```json
+  {
+    "success": true,
+    "data": {
+      "month": 12,
+      "year": 2026,
+      "currency": "EGP",
+      "totalAmount": 16500,
+      "paidAmount": 9000,
+      "remainingAmount": 7500,
+      "monthlyBudget": 15000,
+      "remainingBudget": -1500,
+      "isOverBudget": true,
+      "overBudgetAmount": 1500,
+      "alerts": {
+        "overdueCount": 1,
+        "dueSoonCount": 2,
+        "overdueBills": [],
+        "dueSoonBills": []
+      }
+    },
+    "message": "Monthly summary retrieved",
+    "errors": []
+  }
+  ```
+
+  ### `400 Bad Request` / `401 Unauthorized`
+  - `400`: Invalid `month` or `year`.
+  - `401`: Unauthenticated or expired session.
+
+  ## Business Rules
+  - **Non-Blocking Budget Warning:** When `monthlyBudget` is set and `totalAmount > monthlyBudget`, `isOverBudget` is `true` and `overBudgetAmount` is `totalAmount - monthlyBudget`. When `monthlyBudget` is `null`, `remainingBudget` is `null`, `isOverBudget` is `false`, and `overBudgetAmount` is `0`.
+  - **Alert Window:** `overdueBills` contains all user `PENDING` bills with `dueDate < startOfTodayUTC`; `dueSoonBills` contains `PENDING` bills due within `[today, today + 3 days)`.
+}

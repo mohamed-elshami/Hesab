@@ -1,0 +1,81 @@
+meta {
+  name: List Bills
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/bills
+  body: none
+  auth: bearer
+}
+
+params:query {
+  month: 12
+  year: 2026
+  ~status: PENDING
+  ~category: UTILITIES
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  # List Bills
+
+  Returns all bills owned by the authenticated user, optionally filtered by `month`, `year`, `status`, and `category`, enriched with dynamically computed `isOverdue` and `isDueSoon` flags.
+
+  - **Method & Path:** `GET /api/bills`
+  - **Auth Requirement:** Required (`Authorization: Bearer {{token}}` or `hesab_token` cookie)
+  - **Request Body:** None
+
+  ## Query Parameters (All Optional)
+  | Param | Type | Rules / Values |
+  | :--- | :--- | :--- |
+  | `month` | `integer` | `1`–`12` (defaults `year` to current UTC year if omitted) |
+  | `year` | `integer` | `1970`–`2100` |
+  | `status` | `enum` | `PENDING`, `PAID`, or `OVERDUE` (`PENDING` + `dueDate < startOfTodayUTC`) |
+  | `category` | `enum` | `HOUSING`, `UTILITIES`, `SUBSCRIPTIONS`, `LOANS`, `OTHER` |
+
+  *(Disabled `~status` and `~category` params are pre-populated—toggle them in Bruno's Query tab as needed.)*
+
+  ## Expected Responses
+  ### `200 OK`
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "id": "uuid",
+        "userId": "uuid",
+        "title": "Electricity",
+        "amount": 650,
+        "dueDate": "2026-12-08T00:00:00.000Z",
+        "frequency": "MONTHLY",
+        "category": "UTILITIES",
+        "status": "PENDING",
+        "paidAt": null,
+        "nextGeneratedBillId": null,
+        "receiptUrl": null,
+        "notes": "Home meter",
+        "isOverdue": false,
+        "isDueSoon": true,
+        "createdAt": "2026-12-06T07:30:00.000Z",
+        "updatedAt": "2026-12-06T07:30:00.000Z"
+      }
+    ],
+    "message": "Bills retrieved",
+    "errors": []
+  }
+  ```
+
+  ### `400 Bad Request` / `401 Unauthorized`
+  - `400`: Invalid query param value (e.g., `month=13`).
+  - `401`: Unauthenticated or expired session.
+
+  ## Business Rules
+  - Scoped strictly to `req.user.id` and sorted ascending by `dueDate`, then `createdAt`.
+  - `isOverdue`: `status === "PENDING"` and `dueDate < startOfTodayUTC`.
+  - `isDueSoon`: `status === "PENDING"` and `0 <= daysUntilDue < 3`.
+}

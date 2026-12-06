@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Environment (keep committed examples)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Builds / outputs
+dist/
+build/
+.react-router/
+
+# Vercel
+.vercel/
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editors / caches
+.idea/
+.vscode/
+*.tsbuildinfo
+.turbo/
+coverage/

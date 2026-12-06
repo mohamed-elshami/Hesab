@@ -1,0 +1,64 @@
+meta {
+  name: Unpay Bill
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/bills/:id/unpay
+  body: none
+  auth: bearer
+}
+
+params:path {
+  id: {{billId}}
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  # Undo Bill Payment
+
+  Atomically reverts a `PAID` bill back to `PENDING` (`paidAt = null`) inside a Prisma `$transaction` and safely cleans up its auto-generated next cycle bill when unmodified.
+
+  - **Method & Path:** `PATCH /api/bills/:id/unpay`
+  - **Auth Requirement:** Required (`Authorization: Bearer {{token}}` or `hesab_token` cookie)
+  - **Request Body:** None
+
+  ## Path Parameters
+  | Param | Type | Required | Rules |
+  | :--- | :--- | :--- | :--- |
+  | `id` | `string (UUID)` | Yes | Target bill ID (defaults to `{{billId}}`) |
+
+  ## Expected Responses
+  ### `200 OK`
+  ```json
+  {
+    "success": true,
+    "data": {
+      "bill": {
+        "id": "uuid",
+        "status": "PENDING",
+        "paidAt": null,
+        "nextGeneratedBillId": null
+      },
+      "deletedNextBillId": "next-uuid"
+    },
+    "message": "Bill payment reverted to pending",
+    "errors": []
+  }
+  ```
+
+  ### Error Responses
+  - `400 Bad Request`: Invalid UUID format.
+  - `401 Unauthorized`: Unauthenticated or expired session.
+  - `403 Forbidden`: Bill belongs to another user.
+  - `404 Not Found`: Bill not found.
+
+  ## Business Rules
+  - **Conditional Cleanup:** The linked `nextGeneratedBill` is deleted (and `nextGeneratedBillId` reset to `null`) **only** when it is still `PENDING`, unmodified (`createdAt === updatedAt`), and has no chained `nextGeneratedBillId`.
+  - **Modified/Paid Next Bill:** If the user edited or paid the auto-generated bill, it is preserved and `nextGeneratedBillId` stays linked.
+  - **Idempotency:** Calling `/unpay` on a `PENDING` bill is a safe no-op returning `deletedNextBillId: null`.
+}

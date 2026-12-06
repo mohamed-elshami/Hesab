@@ -1,0 +1,30 @@
+meta {
+  name: Hesab API
+}
+
+docs {
+  # Hesab Backend API Collection
+
+  Complete REST API collection for **Hesab** — recurring bills, subscriptions, and monthly cashflow tracker.
+
+  ## Quick Start
+  1. Select the **Local** environment (`baseUrl = http://localhost:4000/api`).
+  2. Start the backend server (`npm run dev` in `/backend`).
+  3. Run **Auth -> Register** (`auth/register.bru`) or **Auth -> Login** (`auth/login.bru`) — `token` and `userId` are automatically saved to `Local`.
+  4. Run **Bills -> Create Bill** (`bills/create-bill.bru`) — `billId` is automatically saved to `Local` for update, pay, unpay, and delete requests.
+
+  ## Authentication
+  - Protected endpoints accept **either** `Authorization: Bearer {{token}}` **or** the HttpOnly `hesab_token` cookie.
+  - Sessions use a **14-day sliding inactivity window** stored in PostgreSQL and are revoked immediately on `POST /auth/logout`.
+
+  ## Standard Response Envelope
+  All endpoints return a unified JSON shape:
+  ```json
+  {
+    "success": true,
+    "data": {},
+    "message": "Human-readable status message",
+    "errors": []
+  }
+  ```
+}

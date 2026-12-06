@@ -1,0 +1,59 @@
+meta {
+  name: Get Me
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/users/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+script:post-response {
+  if (res.status === 200 && res.body?.data?.id) {
+    bru.setEnvVar("userId", res.body.data.id);
+  }
+}
+
+docs {
+  # Get Current User Profile
+
+  Returns the authenticated user's profile (`id`, `name`, `email`, `currency`, `monthlyBudget`, timestamps) without `passwordHash`.
+
+  - **Method & Path:** `GET /api/users/me`
+  - **Auth Requirement:** Required (`Authorization: Bearer {{token}}` or `hesab_token` cookie)
+  - **Path/Query Params:** None
+  - **Request Body:** None
+
+  ## Expected Responses
+  ### `200 OK`
+  ```json
+  {
+    "success": true,
+    "data": {
+      "id": "uuid",
+      "name": "Ali Hassan",
+      "email": "ali@example.com",
+      "currency": "EGP",
+      "monthlyBudget": 15000,
+      "createdAt": "2026-12-06T07:30:00.000Z",
+      "updatedAt": "2026-12-06T07:30:00.000Z"
+    },
+    "message": "User profile retrieved",
+    "errors": []
+  }
+  ```
+
+  ### `401 Unauthorized` / `404 Not Found`
+  - `401`: Unauthenticated, expired, or logged-out session.
+  - `404`: User record no longer exists.
+
+  ## Business Rules
+  - Slides the 14-day session inactivity expiration forward.
+  - `monthlyBudget` is returned as a JSON `number` or `null` (never a raw Prisma Decimal string).
+}

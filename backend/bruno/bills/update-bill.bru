@@ -1,0 +1,65 @@
+meta {
+  name: Update Bill
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/bills/:id
+  body: json
+  auth: bearer
+}
+
+params:path {
+  id: {{billId}}
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "amount": 9000,
+    "notes": "Updated rent amount"
+  }
+}
+
+docs {
+  # Update Bill
+
+  Updates mutable fields on an existing bill owned by the authenticated user. Payment status transitions must use `/pay` and `/unpay`.
+
+  - **Method & Path:** `PATCH /api/bills/:id`
+  - **Auth Requirement:** Required (`Authorization: Bearer {{token}}` or `hesab_token` cookie)
+
+  ## Path Parameters
+  | Param | Type | Required | Rules |
+  | :--- | :--- | :--- | :--- |
+  | `id` | `string (UUID)` | Yes | Target bill ID (defaults to `{{billId}}`) |
+
+  ## Request Body (`application/json`)
+  At least one field must be provided:
+  | Field | Type | Rules |
+  | :--- | :--- | :--- |
+  | `title` | `string` | Trimmed, 1–120 characters |
+  | `amount` | `number` | Strictly `> 0` (max `9999999999.99`) |
+  | `dueDate` | `string` | `YYYY-MM-DD` or ISO-8601 date string |
+  | `frequency` | `enum` | `ONE_TIME`, `MONTHLY`, or `YEARLY` |
+  | `category` | `enum` | `HOUSING`, `UTILITIES`, `SUBSCRIPTIONS`, `LOANS`, `OTHER` |
+  | `notes` | `string \| null` | Max 1000 characters |
+  | `receiptUrl` | `string \| null` | Valid URL or `null` |
+
+  ## Expected Responses
+  ### `200 OK`
+  Returns the updated bill object with recomputed `isOverdue` and `isDueSoon`.
+
+  ### Error Responses
+  - `400 Bad Request`: Invalid UUID, empty body, or invalid field values.
+  - `401 Unauthorized`: Unauthenticated or expired session.
+  - `403 Forbidden`: Bill belongs to another user (`bill.userId !== req.user.id`).
+  - `404 Not Found`: No bill exists with `id`.
+
+  ## Business Rules
+  - Editing an auto-generated future bill updates its `updatedAt` timestamp (`updatedAt > createdAt`), which prevents `/unpay` on its parent bill from deleting it automatically.
+}

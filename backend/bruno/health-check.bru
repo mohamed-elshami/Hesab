@@ -1,0 +1,36 @@
+meta {
+  name: Health Check
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/health
+  body: none
+  auth: none
+}
+
+docs {
+  # Health Check
+
+  Verifies that the Hesab Express server is running and reachable.
+
+  - **Method & Path:** `GET /api/health`
+  - **Auth Requirement:** Public (none)
+  - **Path/Query Params:** None
+  - **Request Body:** None
+
+  ## Expected Responses
+  ### `200 OK`
+  ```json
+  {
+    "success": true,
+    "data": {
+      "status": "ok",
+      "timestamp": "2026-12-06T07:30:00.000Z"
+    },
+    "message": "Hesab API is healthy",
+    "errors": []
+  }
+  ```
+}

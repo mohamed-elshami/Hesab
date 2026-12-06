@@ -1,0 +1,71 @@
+meta {
+  name: Pay Bill
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/bills/:id/pay
+  body: none
+  auth: bearer
+}
+
+params:path {
+  id: {{billId}}
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+docs {
+  # Mark Bill as Paid
+
+  Atomically marks a bill as `PAID` (`paidAt = now`) inside a Prisma `$transaction`. For `MONTHLY` or `YEARLY` bills without a `nextGeneratedBillId`, creates the next cycle's `PENDING` bill and links `nextGeneratedBillId`.
+
+  - **Method & Path:** `PATCH /api/bills/:id/pay`
+  - **Auth Requirement:** Required (`Authorization: Bearer {{token}}` or `hesab_token` cookie)
+  - **Request Body:** None
+
+  ## Path Parameters
+  | Param | Type | Required | Rules |
+  | :--- | :--- | :--- | :--- |
+  | `id` | `string (UUID)` | Yes | Target bill ID (defaults to `{{billId}}`) |
+
+  ## Expected Responses
+  ### `200 OK`
+  ```json
+  {
+    "success": true,
+    "data": {
+      "bill": {
+        "id": "uuid",
+        "status": "PAID",
+        "paidAt": "2026-12-06T07:35:00.000Z",
+        "nextGeneratedBillId": "next-uuid",
+        "isOverdue": false,
+        "isDueSoon": false
+      },
+      "nextGeneratedBill": {
+        "id": "next-uuid",
+        "dueDate": "2027-01-08T00:00:00.000Z",
+        "status": "PENDING",
+        "paidAt": null
+      }
+    },
+    "message": "Bill marked as paid",
+    "errors": []
+  }
+  ```
+
+  ### Error Responses
+  - `400 Bad Request`: Invalid UUID format.
+  - `401 Unauthorized`: Unauthenticated or expired session.
+  - `403 Forbidden`: Bill belongs to another user.
+  - `404 Not Found`: Bill not found.
+
+  ## Business Rules
+  - **Idempotency:** Calling `/pay` on an already `PAID` bill is a safe no-op returning `nextGeneratedBill: null` without creating duplicates.
+  - **End-of-Month Date Clamping:** Advancing a `MONTHLY` bill due on `2026-01-31` clamps cleanly to `2026-02-28` (or `Feb 29` in leap years) via `date-fns` in UTC.
+  - **No Duplicate Generation:** If `nextGeneratedBillId` is already linked (e.g., after an `/unpay` where a modified next bill was preserved), re-paying will not create another next bill.
+}

@@ -1,0 +1,78 @@
+generator client {
+  provider      = "prisma-client-js"
+  // `native` for local Windows/macOS; `rhel-openssl-3.0.x` for Vercel Node runtimes
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum BillFrequency {
+  ONE_TIME
+  MONTHLY
+  YEARLY
+}
+
+enum BillCategory {
+  HOUSING
+  UTILITIES
+  SUBSCRIPTIONS
+  LOANS
+  OTHER
+}
+
+enum BillStatus {
+  PENDING
+  PAID
+}
+
+model User {
+  id            String    @id @default(uuid())
+  name          String
+  email         String    @unique
+  passwordHash  String
+  currency      String    @default("EGP")
+  monthlyBudget Decimal?  @db.Decimal(12, 2)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  bills         Bill[]
+  sessions      Session[]
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime
+  lastActiveAt DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Bill {
+  id                  String        @id @default(uuid())
+  userId              String
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title               String
+  amount              Decimal       @db.Decimal(12, 2)
+  dueDate             DateTime
+  frequency           BillFrequency
+  category            BillCategory
+  status              BillStatus    @default(PENDING)
+  paidAt              DateTime?
+  nextGeneratedBillId String?       @unique
+  nextGeneratedBill   Bill?         @relation("BillRecurrence", fields: [nextGeneratedBillId], references: [id], onDelete: SetNull)
+  previousBill        Bill?         @relation("BillRecurrence")
+  receiptUrl          String?
+  notes               String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@index([userId, dueDate])
+  @@index([dueDate])
+}

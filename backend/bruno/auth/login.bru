@@ -1,0 +1,71 @@
+meta {
+  name: Login
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "ali@example.com",
+    "password": "Password123!"
+  }
+}
+
+script:post-response {
+  if (res.status === 200 && res.body?.data) {
+    if (res.body.data.token) bru.setEnvVar("token", res.body.data.token);
+    if (res.body.data.user?.id) bru.setEnvVar("userId", res.body.data.user.id);
+  }
+}
+
+docs {
+  # Login
+
+  Authenticates an existing user, creates a new 14-day sliding `Session` in PostgreSQL, sets the HttpOnly `hesab_token` cookie, and returns `{ user, token }`.
+
+  - **Method & Path:** `POST /api/auth/login`
+  - **Auth Requirement:** Public (none)
+  - **Path/Query Params:** None
+
+  ## Request Body (`application/json`)
+  | Field | Type | Required | Rules |
+  | :--- | :--- | :--- | :--- |
+  | `email` | `string` | Yes | Valid email, normalized to lowercase |
+  | `password` | `string` | Yes | Non-empty string |
+
+  ## Expected Responses
+  ### `200 OK`
+  ```json
+  {
+    "success": true,
+    "data": {
+      "user": {
+        "id": "uuid",
+        "name": "Ali Hassan",
+        "email": "ali@example.com",
+        "currency": "EGP",
+        "monthlyBudget": 15000,
+        "createdAt": "2026-12-06T07:30:00.000Z",
+        "updatedAt": "2026-12-06T07:30:00.000Z"
+      },
+      "token": "<jwt-token>"
+    },
+    "message": "Logged in successfully",
+    "errors": []
+  }
+  ```
+
+  ### `400 Bad Request` / `401 Unauthorized`
+  - `400`: Zod validation failure.
+  - `401`: Invalid email or password.
+
+  ## Business Rules
+  - Every authenticated request slides `Session.expiresAt` forward by 14 days from `now`.
+  - A post-response script saves `data.token` → `{{token}}` and `data.user.id` → `{{userId}}`.
+}
